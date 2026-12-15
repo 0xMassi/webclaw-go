@@ -121,7 +121,7 @@ type ScrapeResponse struct {
 	// youtu.be. Carries channel, duration, view count, tags, etc.
 	YouTube *YouTubeData `json:"youtube,omitempty"`
 	// Transcript carries the auto-caption text (newline-joined). Only
-	// present when the yt-dlp short-circuit fired and the video has
+	// present when the video transcript path succeeded and the video has
 	// captions.
 	Transcript       string           `json:"transcript,omitempty"`
 	Links            []map[string]any `json:"links,omitempty"`
