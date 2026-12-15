@@ -46,7 +46,8 @@ type Client struct {
 // Option configures a Client.
 type Option func(*Client)
 
-// WithBaseURL overrides the default API base URL.
+// WithBaseURL overrides the default API base URL. The API key is sent as a
+// Bearer token to this URL, so use https for anything but a local server.
 func WithBaseURL(url string) Option {
 	return func(c *Client) {
 		c.baseURL = strings.TrimRight(url, "/")
