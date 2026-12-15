@@ -1334,6 +1334,18 @@ func TestWatchList_OmitsNonPositiveLimit(t *testing.T) {
 	}
 }
 
+func TestListXMonitors_OmitsNonPositiveLimit(t *testing.T) {
+	_, client := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("limit") {
+			t.Errorf("limit sent: %q", r.URL.RawQuery)
+		}
+		fmt.Fprint(w, `{"monitors":[]}`)
+	})
+	if _, err := client.ListXMonitors(context.Background(), 0, 0); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWithTimeout_DoesNotMutateCallerClient(t *testing.T) {
 	hc := &http.Client{Timeout: time.Minute}
 	c := NewClient("key", WithHTTPClient(hc), WithTimeout(5*time.Second))
