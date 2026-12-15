@@ -59,7 +59,7 @@ func main() {
 - Zero dependencies beyond `net/http`
 - `context.Context` on every method for cancellation and timeouts
 - Functional options pattern for client configuration
-- Typed errors with helper functions (`IsRateLimited`, `IsAuthError`, `IsNotFound`)
+- Typed errors with helper functions (`IsRateLimited`, `IsAuthError`, `IsPaymentRequired`, `IsNotFound`, `IsForbidden`)
 - Async polling helpers for crawl and research jobs
 
 ## Configuration
@@ -609,6 +609,8 @@ if err != nil {
     } else if webclaw.IsAuthError(err) {
         // Invalid or expired API key
         log.Fatal("Authentication failed. Check your WEBCLAW_API_KEY.")
+    } else if webclaw.IsPaymentRequired(err) {
+        log.Fatal("Out of credits.")
     } else if webclaw.IsNotFound(err) {
         log.Println("Resource not found")
     } else {

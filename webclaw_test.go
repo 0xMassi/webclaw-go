@@ -798,6 +798,21 @@ func TestAPIError_429(t *testing.T) {
 	}
 }
 
+func TestAPIError_402(t *testing.T) {
+	_, client := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(402)
+		json.NewEncoder(w).Encode(map[string]string{"error": "out of credits"})
+	})
+
+	_, err := client.Scrape(context.Background(), &ScrapeRequest{URL: "https://x.com"})
+	if !IsPaymentRequired(err) {
+		t.Errorf("expected payment required error, got: %v", err)
+	}
+	if IsPaymentRequired(fmt.Errorf("wrapped: %w", &APIError{StatusCode: 403})) {
+		t.Error("IsPaymentRequired should be false for 403")
+	}
+}
+
 func TestAPIError_500_NoBody(t *testing.T) {
 	_, client := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(500)

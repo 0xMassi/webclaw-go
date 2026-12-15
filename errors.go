@@ -30,6 +30,16 @@ func IsAuthError(err error) bool {
 	return false
 }
 
+// IsPaymentRequired returns true if the error is a 402 Payment Required,
+// which the API returns when the account is out of credits.
+func IsPaymentRequired(err error) bool {
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.StatusCode == 402
+	}
+	return false
+}
+
 // IsRateLimited returns true if the error is a 429 Too Many Requests.
 func IsRateLimited(err error) bool {
 	var apiErr *APIError

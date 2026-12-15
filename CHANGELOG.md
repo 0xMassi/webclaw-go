@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `WaitForCompletion` now defaults to a 5-minute timeout and `WaitForResearch` to 20 minutes when `opts.Timeout` is unset, matching the JS and Python SDKs. Before, with a context that had no deadline, they polled forever. A caller that relied on unbounded waits must set `opts.Timeout`.
+- New `IsPaymentRequired(err)` helper for the 402 the API returns when the account is out of credits.
 
 ## 0.7.0 - 2026-11-23
 

@@ -19,7 +19,7 @@ The `toolchain go1.25.10` line in `go.mod` is a security floor (commit 89fc561),
 ## Architecture
 
 - `webclaw.go` holds `Client`, the functional `Option`s, and `do()`, the single HTTP path. `do()` marshals the body, sets the Bearer token, and turns any non-2xx response into `*APIError`. It takes the message from JSON `message`, then `error`, then the raw body capped at 512 bytes, then the status text. Every endpoint method is a thin wrapper: `var resp T; c.do(ctx, method, path, req, &resp)`.
-- `errors.go` holds `APIError` and the `IsAuthError`, `IsRateLimited`, `IsNotFound`, and `IsForbidden` helpers, which use `errors.As`. Paid-only endpoints (X monitors, X audience) return 403.
+- `errors.go` holds `APIError` and the `IsAuthError`, `IsPaymentRequired`, `IsRateLimited`, `IsNotFound`, and `IsForbidden` helpers, which use `errors.As`. Paid-only endpoints (X monitors, X audience) return 403.
 - There is one file per endpoint family. `types.go` holds the older shared request and response types. Newer endpoints (`research.go`, `lead*.go`, `x_*.go`, `search.go`, `endpoints.go`) define their types in their own file, so follow that for new work.
 - Async jobs (crawl, research, lead batch) each have three methods: Start, `Get…`, and `WaitFor…`. The `WaitFor…` loops are deliberately copy-pasted, one per job type, each with its own `…PollOptions`. The shared behavior is: 2s default interval, ctx wrapped in `Timeout` (default 5 min for crawl, 20 min for research, matching JS and Python), and the loop stops on `completed` or `failed`.
 - Payloads whose shape varies are `json.RawMessage` (metadata, extract `Data`, vertical `Data`), and callers decode them.
