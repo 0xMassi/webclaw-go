@@ -67,10 +67,13 @@ func (c *Client) WatchCreate(ctx context.Context, req *WatchCreateRequest) (*Wat
 	return &resp, nil
 }
 
-// WatchList returns the authenticated user's watches with pagination.
+// WatchList returns the authenticated user's watches with pagination. A
+// limit of 0 or less leaves the page size to the server default.
 func (c *Client) WatchList(ctx context.Context, limit, offset int) (*WatchListResponse, error) {
 	q := url.Values{}
-	q.Set("limit", strconv.Itoa(limit))
+	if limit > 0 {
+		q.Set("limit", strconv.Itoa(limit))
+	}
 	q.Set("offset", strconv.Itoa(offset))
 	path := "/v1/watch?" + q.Encode()
 

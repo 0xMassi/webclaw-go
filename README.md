@@ -68,15 +68,15 @@ func main() {
 client := webclaw.NewClient(
     os.Getenv("WEBCLAW_API_KEY"),
     webclaw.WithBaseURL("https://api.webclaw.io"),
-    webclaw.WithTimeout(60 * time.Second),
     webclaw.WithHTTPClient(customHTTPClient),
+    webclaw.WithTimeout(60 * time.Second),
 )
 ```
 
 | Option | Description |
 |--------|-------------|
 | `WithBaseURL(url)` | Override the default API base URL (`https://api.webclaw.io`) |
-| `WithTimeout(d)` | Set the HTTP client timeout (default: 30s) |
+| `WithTimeout(d)` | Set the HTTP client timeout (default: 30s). Applied to a copy, so a client passed to `WithHTTPClient` is not modified; pass it after `WithHTTPClient` |
 | `WithHTTPClient(c)` | Replace the default `*http.Client` entirely |
 
 ## Endpoints

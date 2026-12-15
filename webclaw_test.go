@@ -1321,3 +1321,26 @@ func TestWaitForResearch_DefaultsToTwentyMinuteTimeout(t *testing.T) {
 		t.Fatalf("deadline = %v, want about 20m", rec.deadline)
 	}
 }
+
+func TestWatchList_OmitsNonPositiveLimit(t *testing.T) {
+	_, client := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("limit") {
+			t.Errorf("limit sent: %q", r.URL.RawQuery)
+		}
+		fmt.Fprint(w, `{"watches":[]}`)
+	})
+	if _, err := client.WatchList(context.Background(), 0, 0); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWithTimeout_DoesNotMutateCallerClient(t *testing.T) {
+	hc := &http.Client{Timeout: time.Minute}
+	c := NewClient("key", WithHTTPClient(hc), WithTimeout(5*time.Second))
+	if hc.Timeout != time.Minute {
+		t.Errorf("caller client timeout = %v, want 1m", hc.Timeout)
+	}
+	if c.http.Timeout != 5*time.Second {
+		t.Errorf("client timeout = %v, want 5s", c.http.Timeout)
+	}
+}
