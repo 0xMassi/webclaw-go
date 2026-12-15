@@ -330,8 +330,8 @@ if err != nil {
 }
 fmt.Printf("Research job started: %s\n", job.ID)
 
-// Poll until complete (default: 2s interval, no timeout beyond ctx —
-// bound the wait with a context deadline or opts.Timeout)
+// Poll until complete (default: 2s interval, 20-minute timeout;
+// opts.Timeout or an earlier ctx deadline changes the bound)
 result, err := client.WaitForResearch(ctx, job.ID, nil)
 if err != nil {
     log.Fatal(err)
@@ -366,7 +366,8 @@ if err != nil {
 }
 fmt.Printf("Crawl started: %s\n", job.ID)
 
-// Poll until complete (default: 2s interval, no timeout beyond parent context)
+// Poll until complete (default: 2s interval, 5-minute timeout;
+// opts.Timeout or an earlier ctx deadline changes the bound)
 status, err := client.WaitForCompletion(ctx, job.ID, nil)
 if err != nil {
     log.Fatal(err)

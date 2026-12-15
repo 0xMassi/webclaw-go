@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `WaitForCompletion` now defaults to a 5-minute timeout and `WaitForResearch` to 20 minutes when `opts.Timeout` is unset, matching the JS and Python SDKs. Before, with a context that had no deadline, they polled forever. A caller that relied on unbounded waits must set `opts.Timeout`.
+
 ## 0.7.0 - 2026-11-23
 
 - `APIError` now has `RequestID string`, read from the `X-Request-Id` response header or the error body's `request_id`. When set, `Error()` ends with `(request id: <id>)`. This changes the error text: code that compares error strings exactly, or snapshot tests of them, needs updating.
