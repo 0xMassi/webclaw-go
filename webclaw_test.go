@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -797,6 +798,21 @@ func TestAPIError_429(t *testing.T) {
 	}
 }
 
+func TestAPIError_402(t *testing.T) {
+	_, client := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(402)
+		json.NewEncoder(w).Encode(map[string]string{"error": "out of credits"})
+	})
+
+	_, err := client.Scrape(context.Background(), &ScrapeRequest{URL: "https://x.com"})
+	if !IsPaymentRequired(err) {
+		t.Errorf("expected payment required error, got: %v", err)
+	}
+	if IsPaymentRequired(fmt.Errorf("wrapped: %w", &APIError{StatusCode: 403})) {
+		t.Error("IsPaymentRequired should be false for 403")
+	}
+}
+
 func TestAPIError_500_NoBody(t *testing.T) {
 	_, client := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(500)
@@ -1269,5 +1285,74 @@ func TestAPIError_RequestIDAbsent(t *testing.T) {
 	e := &APIError{StatusCode: 400, Message: "bad"}
 	if want := "webclaw: HTTP 400 — bad"; e.Error() != want {
 		t.Errorf("Error() = %q, want %q", e.Error(), want)
+	}
+}
+
+type deadlineRecorder struct {
+	body     string
+	deadline time.Duration
+}
+
+func (d *deadlineRecorder) RoundTrip(r *http.Request) (*http.Response, error) {
+	if dl, ok := r.Context().Deadline(); ok {
+		d.deadline = time.Until(dl)
+	}
+	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(d.body)), Request: r}, nil
+}
+
+func TestWaitForCompletion_DefaultsToFiveMinuteTimeout(t *testing.T) {
+	rec := &deadlineRecorder{body: `{"id":"c","status":"completed"}`}
+	client := NewClient("test-key", WithHTTPClient(&http.Client{Transport: rec}))
+	if _, err := client.WaitForCompletion(context.Background(), "c", nil); err != nil {
+		t.Fatal(err)
+	}
+	if rec.deadline <= 4*time.Minute || rec.deadline > 5*time.Minute {
+		t.Fatalf("deadline = %v, want about 5m", rec.deadline)
+	}
+}
+
+func TestWaitForResearch_DefaultsToTwentyMinuteTimeout(t *testing.T) {
+	rec := &deadlineRecorder{body: `{"id":"r","status":"completed"}`}
+	client := NewClient("test-key", WithHTTPClient(&http.Client{Transport: rec}))
+	if _, err := client.WaitForResearch(context.Background(), "r", &ResearchPollOptions{Interval: time.Millisecond}); err != nil {
+		t.Fatal(err)
+	}
+	if rec.deadline <= 19*time.Minute || rec.deadline > 20*time.Minute {
+		t.Fatalf("deadline = %v, want about 20m", rec.deadline)
+	}
+}
+
+func TestWatchList_OmitsNonPositiveLimit(t *testing.T) {
+	_, client := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("limit") {
+			t.Errorf("limit sent: %q", r.URL.RawQuery)
+		}
+		fmt.Fprint(w, `{"watches":[]}`)
+	})
+	if _, err := client.WatchList(context.Background(), 0, 0); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestListXMonitors_OmitsNonPositiveLimit(t *testing.T) {
+	_, client := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("limit") {
+			t.Errorf("limit sent: %q", r.URL.RawQuery)
+		}
+		fmt.Fprint(w, `{"monitors":[]}`)
+	})
+	if _, err := client.ListXMonitors(context.Background(), 0, 0); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWithTimeout_DoesNotMutateCallerClient(t *testing.T) {
+	hc := &http.Client{Timeout: time.Minute}
+	c := NewClient("key", WithHTTPClient(hc), WithTimeout(5*time.Second))
+	if hc.Timeout != time.Minute {
+		t.Errorf("caller client timeout = %v, want 1m", hc.Timeout)
+	}
+	if c.http.Timeout != 5*time.Second {
+		t.Errorf("client timeout = %v, want 5s", c.http.Timeout)
 	}
 }

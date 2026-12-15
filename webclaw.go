@@ -46,21 +46,22 @@ type Client struct {
 // Option configures a Client.
 type Option func(*Client)
 
-// WithBaseURL overrides the default API base URL.
+// WithBaseURL overrides the default API base URL. The API key is sent as a
+// Bearer token to this URL, so use https for anything but a local server.
 func WithBaseURL(url string) Option {
 	return func(c *Client) {
 		c.baseURL = strings.TrimRight(url, "/")
 	}
 }
 
-// WithTimeout sets the HTTP client timeout. It applies onto whatever client
-// is currently set, so order relative to WithHTTPClient does not matter.
+// WithTimeout sets the HTTP client timeout on a copy of the client set so
+// far, so an http.Client passed to WithHTTPClient is never modified. Pass it
+// after WithHTTPClient, which replaces the client.
 func WithTimeout(d time.Duration) Option {
 	return func(c *Client) {
-		if c.http == nil {
-			c.http = &http.Client{}
-		}
-		c.http.Timeout = d
+		hc := *c.http
+		hc.Timeout = d
+		c.http = &hc
 	}
 }
 
