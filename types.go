@@ -20,6 +20,10 @@ const (
 	FormatRawHTML    Format = "rawHtml"
 	FormatAttributes Format = "attributes"
 	FormatQuery      Format = "query"
+	FormatBrand      Format = "brand"
+	FormatSummary    Format = "summary"
+	FormatEndpoints  Format = "endpoints"
+	FormatDiff       Format = "diff"
 )
 
 // CrawlStatus represents the state of an async crawl job.
@@ -59,7 +63,8 @@ type ExtractOptions struct {
 
 type ScrapeRequest struct {
 	Extract            *ExtractOptions     `json:"extract,omitempty"`
-	URL                string              `json:"url"`
+	URL                string              `json:"url,omitempty"`
+	URLs               []string            `json:"urls,omitempty"`
 	Formats            []Format            `json:"formats,omitempty"`
 	IncludeSelectors   []string            `json:"include_selectors,omitempty"`
 	ExcludeSelectors   []string            `json:"exclude_selectors,omitempty"`
@@ -71,6 +76,14 @@ type ScrapeRequest struct {
 	Actions            []map[string]any    `json:"actions,omitempty"`
 	Query              string              `json:"query,omitempty"`
 	AttributeSelectors []AttributeSelector `json:"attribute_selectors,omitempty"`
+	MaxSentences       int                 `json:"max_sentences,omitempty"`
+	IncludeThirdParty  bool                `json:"include_third_party,omitempty"`
+	MaxBundles         int                 `json:"max_bundles,omitempty"`
+	Previous           json.RawMessage     `json:"previous,omitempty"`
+	Concurrency        int                 `json:"concurrency,omitempty"`
+	Stream             bool                `json:"stream,omitempty"`
+	ExpandReplies      bool                `json:"expand_replies,omitempty"`
+	Antibot            *bool               `json:"antibot,omitempty"`
 }
 
 type AttributeSelector struct {
@@ -131,8 +144,14 @@ type ScrapeResponse struct {
 	Screenshot       string           `json:"screenshot,omitempty"`
 	ActionsPerformed []ActionResult   `json:"actions_performed,omitempty"`
 	Mobile           bool             `json:"mobile,omitempty"`
-	StructuredData   json.RawMessage  `json:"structured_data,omitempty"`
-	Engine           json.RawMessage  `json:"engine,omitempty"`
+	StructuredData json.RawMessage    `json:"structured_data,omitempty"`
+	Engine         json.RawMessage    `json:"engine,omitempty"`
+	Brand          json.RawMessage    `json:"brand,omitempty"`
+	Summary        string             `json:"summary,omitempty"`
+	Endpoints      *EndpointsResponse `json:"endpoints,omitempty"`
+	Diff           json.RawMessage    `json:"diff,omitempty"`
+	Reddit         json.RawMessage    `json:"reddit,omitempty"`
+	Results        []BatchResult      `json:"results,omitempty"`
 }
 
 type ActionResult struct {
