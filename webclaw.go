@@ -91,7 +91,29 @@ func NewClient(apiKey string, opts ...Option) *Client {
 
 // do executes an HTTP request, decoding the JSON response into dst.
 // It handles auth headers and API error responses.
+func validateBaseURL(raw string) error {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Host == "" {
+		return fmt.Errorf("webclaw: invalid base URL %q", raw)
+	}
+	switch strings.ToLower(parsed.Scheme) {
+	case "https":
+		return nil
+	case "http":
+		host := strings.ToLower(parsed.Hostname())
+		if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+			return nil
+		}
+		return fmt.Errorf("webclaw: base URL must use https (got %q)", raw)
+	default:
+		return fmt.Errorf("webclaw: unsupported base URL scheme %q", parsed.Scheme)
+	}
+}
+
 func (c *Client) do(ctx context.Context, method, path string, body any, dst any) error {
+	if err := validateBaseURL(c.baseURL); err != nil {
+		return err
+	}
 	var bodyBytes []byte
 	if body != nil {
 		b, err := json.Marshal(body)
