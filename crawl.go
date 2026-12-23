@@ -31,20 +31,22 @@ func (c *Client) GetCrawl(ctx context.Context, id string) (*CrawlStatusResponse,
 }
 
 // WaitForCompletion polls a crawl job until it reaches a terminal state
-// (completed or failed) or the context is cancelled. Pass nil for defaults
-// (2s interval, no timeout beyond the parent context).
+// (completed, failed or interrupted) or the context is cancelled. Pass nil
+// for defaults: 2s interval and a 5-minute timeout, matching the JS and
+// Python SDKs. Set opts.Timeout to change the bound.
 func (c *Client) WaitForCompletion(ctx context.Context, id string, opts *CrawlPollOptions) (*CrawlStatusResponse, error) {
 	interval := 2 * time.Second
+	timeout := 5 * time.Minute
 	if opts != nil {
 		if opts.Interval > 0 {
 			interval = opts.Interval
 		}
 		if opts.Timeout > 0 {
-			var cancel context.CancelFunc
-			ctx, cancel = context.WithTimeout(ctx, opts.Timeout)
-			defer cancel()
+			timeout = opts.Timeout
 		}
 	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -62,7 +64,6 @@ func (c *Client) WaitForCompletion(ctx context.Context, id string, opts *CrawlPo
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-ticker.C:
-			// next poll
 		}
 	}
 }

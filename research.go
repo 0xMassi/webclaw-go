@@ -95,21 +95,22 @@ type ResearchPollOptions struct {
 }
 
 // WaitForResearch polls a research job until it reaches a terminal state
-// (completed or failed) or the context is cancelled. Pass nil for defaults
-// (2s interval, no timeout beyond the parent context). Set opts.Timeout to
-// bound the wait; otherwise the caller's context controls deadlines.
+// (completed or failed) or the context is cancelled. Pass nil for defaults:
+// 2s interval and a 20-minute timeout, matching the JS and Python SDKs.
+// Set opts.Timeout to change the bound.
 func (c *Client) WaitForResearch(ctx context.Context, id string, opts *ResearchPollOptions) (*ResearchResponse, error) {
 	interval := 2 * time.Second
+	timeout := 20 * time.Minute
 	if opts != nil {
 		if opts.Interval > 0 {
 			interval = opts.Interval
 		}
 		if opts.Timeout > 0 {
-			var cancel context.CancelFunc
-			ctx, cancel = context.WithTimeout(ctx, opts.Timeout)
-			defer cancel()
+			timeout = opts.Timeout
 		}
 	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()

@@ -126,11 +126,13 @@ func (c *Client) CreateXMonitor(ctx context.Context, req *XMonitorCreateRequest)
 	return &resp, nil
 }
 
-// ListXMonitors returns the authenticated user's X monitors with pagination.
-// limit is clamped server-side to 1..100 and offset must be >= 0.
+// ListXMonitors returns the authenticated user's X monitors with pagination. A
+// limit of 0 or less leaves the page size to the server default; offset must be >= 0.
 func (c *Client) ListXMonitors(ctx context.Context, limit, offset int) (*XMonitorListResponse, error) {
 	q := url.Values{}
-	q.Set("limit", strconv.Itoa(limit))
+	if limit > 0 {
+		q.Set("limit", strconv.Itoa(limit))
+	}
 	q.Set("offset", strconv.Itoa(offset))
 	path := "/v1/x/monitors?" + q.Encode()
 

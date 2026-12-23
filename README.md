@@ -59,7 +59,7 @@ func main() {
 - Zero dependencies beyond `net/http`
 - `context.Context` on every method for cancellation and timeouts
 - Functional options pattern for client configuration
-- Typed errors with helper functions (`IsRateLimited`, `IsAuthError`, `IsNotFound`)
+- Typed errors with helper functions (`IsRateLimited`, `IsAuthError`, `IsPaymentRequired`, `IsNotFound`, `IsForbidden`)
 - Async polling helpers for crawl and research jobs
 
 ## Configuration
@@ -68,15 +68,15 @@ func main() {
 client := webclaw.NewClient(
     os.Getenv("WEBCLAW_API_KEY"),
     webclaw.WithBaseURL("https://api.webclaw.io"),
-    webclaw.WithTimeout(60 * time.Second),
     webclaw.WithHTTPClient(customHTTPClient),
+    webclaw.WithTimeout(60 * time.Second),
 )
 ```
 
 | Option | Description |
 |--------|-------------|
-| `WithBaseURL(url)` | Override the default API base URL (`https://api.webclaw.io`) |
-| `WithTimeout(d)` | Set the HTTP client timeout (default: 30s) |
+| `WithBaseURL(url)` | Override the default API base URL (`https://api.webclaw.io`). The API key is sent as a Bearer token to this URL, so use `https://` for anything but a local server and never build it from untrusted input. Requests to a plain `http://` URL on any other host fail |
+| `WithTimeout(d)` | Set the HTTP client timeout (default: 30s). Applied to a copy, so a client passed to `WithHTTPClient` is not modified; pass it after `WithHTTPClient` |
 | `WithHTTPClient(c)` | Replace the default `*http.Client` entirely |
 
 ## Endpoints
@@ -101,29 +101,29 @@ fmt.Println(result.Markdown)
 fmt.Println(result.Cache.Status) // "hit", "miss", or "bypass"
 ```
 
-### Vertical extractors
+### Unified scrape formats (brand, summary, endpoints, diff, extract, multi-URL)
 
-Site-specific extractors return structured JSON (GitHub, Reddit, Amazon, YouTube, PyPI, HuggingFace, Trustpilot, etc.) instead of generic markdown. See the [catalog](https://webclaw.io/docs/api/vertical) for the full list.
+Combine multiple output formats in a single `POST /v1/scrape` call, or pass `URLs` for parallel multi-URL scraping:
 
 ```go
-// Discover available extractors
-catalog, err := client.ListExtractors(ctx)
+// Single fetch returning markdown, brand identity, LLM summary, and JS API endpoints
+enriched, err := client.Scrape(ctx, &webclaw.ScrapeRequest{
+    URL:          "https://example.com",
+    Formats:      []webclaw.Format{webclaw.FormatMarkdown, webclaw.FormatBrand, webclaw.FormatSummary, webclaw.FormatEndpoints},
+    MaxSentences: 2,
+})
 if err != nil { log.Fatal(err) }
-for _, e := range catalog.Extractors {
-    fmt.Println(e.Name, "-", e.Label)
-}
+fmt.Println(enriched.Summary, enriched.Endpoints.EndpointCount)
 
-// Run a specific extractor
-pr, err := client.ScrapeVertical(
-    ctx,
-    "github_pr",
-    "https://github.com/rust-lang/rust/pull/123456",
-)
+// Multi-URL batch mode via Scrape
+multi, err := client.Scrape(ctx, &webclaw.ScrapeRequest{
+    URLs:        []string{"https://example.com", "https://example.org"},
+    Formats:     []webclaw.Format{webclaw.FormatMarkdown},
+    Concurrency: 5,
+})
 if err != nil { log.Fatal(err) }
-fmt.Println(pr.Data) // map[string]any with title, state, author, etc.
+fmt.Println(len(multi.Results))
 ```
-
-The `Data` field is `map[string]any`; consult `ListExtractors` for the fields each extractor returns.
 
 ### Search
 
@@ -330,8 +330,8 @@ if err != nil {
 }
 fmt.Printf("Research job started: %s\n", job.ID)
 
-// Poll until complete (default: 2s interval, no timeout beyond ctx —
-// bound the wait with a context deadline or opts.Timeout)
+// Poll until complete (default: 2s interval, 20-minute timeout;
+// opts.Timeout or an earlier ctx deadline changes the bound)
 result, err := client.WaitForResearch(ctx, job.ID, nil)
 if err != nil {
     log.Fatal(err)
@@ -366,7 +366,8 @@ if err != nil {
 }
 fmt.Printf("Crawl started: %s\n", job.ID)
 
-// Poll until complete (default: 2s interval, no timeout beyond parent context)
+// Poll until complete (default: 2s interval, 5-minute timeout;
+// opts.Timeout or an earlier ctx deadline changes the bound)
 status, err := client.WaitForCompletion(ctx, job.ID, nil)
 if err != nil {
     log.Fatal(err)
@@ -608,13 +609,15 @@ if err != nil {
     } else if webclaw.IsAuthError(err) {
         // Invalid or expired API key
         log.Fatal("Authentication failed. Check your WEBCLAW_API_KEY.")
+    } else if webclaw.IsPaymentRequired(err) {
+        log.Fatal("Out of credits.")
     } else if webclaw.IsNotFound(err) {
         log.Println("Resource not found")
     } else {
         // Generic API error
         var apiErr *webclaw.APIError
         if errors.As(err, &apiErr) {
-            log.Printf("API error %d: %s\n", apiErr.StatusCode, apiErr.Message)
+            log.Printf("API error %d: %s (request id %q)\n", apiErr.StatusCode, apiErr.Message, apiErr.RequestID)
         } else {
             // Network or other non-API error
             log.Printf("Request failed: %v\n", err)
@@ -623,6 +626,8 @@ if err != nil {
     return
 }
 ```
+
+`apiErr.RequestID` holds the server request id when there is one (from the `X-Request-Id` header, or `request_id` in the error body), and `err.Error()` ends with `(request id: ...)`. Log it and quote it when contacting support. Early rejections (400 validation, 401, 429) may have none, in which case it is `""`.
 
 ## All Methods
 
