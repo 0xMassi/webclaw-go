@@ -75,7 +75,7 @@ client := webclaw.NewClient(
 
 | Option | Description |
 |--------|-------------|
-| `WithBaseURL(url)` | Override the default API base URL (`https://api.webclaw.io`). The API key is sent as a Bearer token to this URL, so use `https://` for anything but a local server and never build it from untrusted input. Unlike the JS and Python SDKs, this package has no logger and does not warn about a plain `http://` URL |
+| `WithBaseURL(url)` | Override the default API base URL (`https://api.webclaw.io`). The API key is sent as a Bearer token to this URL, so use `https://` for anything but a local server and never build it from untrusted input. Requests to a plain `http://` URL on any other host fail |
 | `WithTimeout(d)` | Set the HTTP client timeout (default: 30s). Applied to a copy, so a client passed to `WithHTTPClient` is not modified; pass it after `WithHTTPClient` |
 | `WithHTTPClient(c)` | Replace the default `*http.Client` entirely |
 
