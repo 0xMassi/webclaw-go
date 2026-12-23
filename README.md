@@ -59,7 +59,7 @@ func main() {
 - Zero dependencies beyond `net/http`
 - `context.Context` on every method for cancellation and timeouts
 - Functional options pattern for client configuration
-- Typed errors with helper functions (`IsRateLimited`, `IsAuthError`, `IsNotFound`)
+- Typed errors with helper functions (`IsRateLimited`, `IsAuthError`, `IsPaymentRequired`, `IsNotFound`, `IsForbidden`)
 - Async polling helpers for crawl and research jobs
 
 ## Configuration
@@ -68,15 +68,15 @@ func main() {
 client := webclaw.NewClient(
     os.Getenv("WEBCLAW_API_KEY"),
     webclaw.WithBaseURL("https://api.webclaw.io"),
-    webclaw.WithTimeout(60 * time.Second),
     webclaw.WithHTTPClient(customHTTPClient),
+    webclaw.WithTimeout(60 * time.Second),
 )
 ```
 
 | Option | Description |
 |--------|-------------|
-| `WithBaseURL(url)` | Override the default API base URL (`https://api.webclaw.io`) |
-| `WithTimeout(d)` | Set the HTTP client timeout (default: 30s) |
+| `WithBaseURL(url)` | Override the default API base URL (`https://api.webclaw.io`). The API key is sent as a Bearer token to this URL, so use `https://` for anything but a local server and never build it from untrusted input. Unlike the JS and Python SDKs, this package has no logger and does not warn about a plain `http://` URL |
+| `WithTimeout(d)` | Set the HTTP client timeout (default: 30s). Applied to a copy, so a client passed to `WithHTTPClient` is not modified; pass it after `WithHTTPClient` |
 | `WithHTTPClient(c)` | Replace the default `*http.Client` entirely |
 
 ## Endpoints
@@ -330,8 +330,8 @@ if err != nil {
 }
 fmt.Printf("Research job started: %s\n", job.ID)
 
-// Poll until complete (default: 2s interval, no timeout beyond ctx —
-// bound the wait with a context deadline or opts.Timeout)
+// Poll until complete (default: 2s interval, 20-minute timeout;
+// opts.Timeout or an earlier ctx deadline changes the bound)
 result, err := client.WaitForResearch(ctx, job.ID, nil)
 if err != nil {
     log.Fatal(err)
@@ -366,7 +366,8 @@ if err != nil {
 }
 fmt.Printf("Crawl started: %s\n", job.ID)
 
-// Poll until complete (default: 2s interval, no timeout beyond parent context)
+// Poll until complete (default: 2s interval, 5-minute timeout;
+// opts.Timeout or an earlier ctx deadline changes the bound)
 status, err := client.WaitForCompletion(ctx, job.ID, nil)
 if err != nil {
     log.Fatal(err)
@@ -608,13 +609,15 @@ if err != nil {
     } else if webclaw.IsAuthError(err) {
         // Invalid or expired API key
         log.Fatal("Authentication failed. Check your WEBCLAW_API_KEY.")
+    } else if webclaw.IsPaymentRequired(err) {
+        log.Fatal("Out of credits.")
     } else if webclaw.IsNotFound(err) {
         log.Println("Resource not found")
     } else {
         // Generic API error
         var apiErr *webclaw.APIError
         if errors.As(err, &apiErr) {
-            log.Printf("API error %d: %s\n", apiErr.StatusCode, apiErr.Message)
+            log.Printf("API error %d: %s (request id %q)\n", apiErr.StatusCode, apiErr.Message, apiErr.RequestID)
         } else {
             // Network or other non-API error
             log.Printf("Request failed: %v\n", err)
@@ -623,6 +626,8 @@ if err != nil {
     return
 }
 ```
+
+`apiErr.RequestID` holds the server request id when there is one (from the `X-Request-Id` header, or `request_id` in the error body), and `err.Error()` ends with `(request id: ...)`. Log it and quote it when contacting support. Early rejections (400 validation, 401, 429) may have none, in which case it is `""`.
 
 ## All Methods
 

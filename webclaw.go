@@ -46,21 +46,22 @@ type Client struct {
 // Option configures a Client.
 type Option func(*Client)
 
-// WithBaseURL overrides the default API base URL.
+// WithBaseURL overrides the default API base URL. The API key is sent as a
+// Bearer token to this URL, so use https for anything but a local server.
 func WithBaseURL(url string) Option {
 	return func(c *Client) {
 		c.baseURL = strings.TrimRight(url, "/")
 	}
 }
 
-// WithTimeout sets the HTTP client timeout. It applies onto whatever client
-// is currently set, so order relative to WithHTTPClient does not matter.
+// WithTimeout sets the HTTP client timeout on a copy of the client set so
+// far, so an http.Client passed to WithHTTPClient is never modified. Pass it
+// after WithHTTPClient, which replaces the client.
 func WithTimeout(d time.Duration) Option {
 	return func(c *Client) {
-		if c.http == nil {
-			c.http = &http.Client{}
-		}
-		c.http.Timeout = d
+		hc := *c.http
+		hc.Timeout = d
+		c.http = &hc
 	}
 }
 
@@ -188,29 +189,29 @@ func decodeResponse(resp *http.Response, dst any) error {
 	respBody, err := readBodyWithLimit(resp.Body, limit)
 	if err != nil {
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return &APIError{StatusCode: resp.StatusCode, Message: err.Error()}
+			return &APIError{StatusCode: resp.StatusCode, Message: err.Error(), RequestID: resp.Header.Get("X-Request-Id")}
 		}
 		return fmt.Errorf("webclaw: read response: %w", err)
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		apiErr := &APIError{StatusCode: resp.StatusCode}
-		// Try to extract a message from the response JSON.
+		apiErr := &APIError{StatusCode: resp.StatusCode, RequestID: resp.Header.Get("X-Request-Id")}
 		var errResp struct {
-			Message string `json:"message"`
-			Error   string `json:"error"`
+			Message   string `json:"message"`
+			Error     string `json:"error"`
+			RequestID string `json:"request_id"`
 		}
-		if json.Unmarshal(respBody, &errResp) == nil && (errResp.Message != "" || errResp.Error != "") {
+		decoded := json.Unmarshal(respBody, &errResp) == nil
+		if apiErr.RequestID == "" && decoded {
+			apiErr.RequestID = errResp.RequestID
+		}
+		if decoded && (errResp.Message != "" || errResp.Error != "") {
 			if errResp.Message != "" {
 				apiErr.Message = errResp.Message
 			} else {
 				apiErr.Message = errResp.Error
 			}
 		} else if len(respBody) > 0 {
-			// Unmarshal succeeded but both fields were empty (e.g. body was
-			// "true", "42", or an object with different field names), or
-			// unmarshal failed entirely. Use the raw body as the message,
-			// capped so a misbehaving upstream can't bloat the error string.
 			apiErr.Message = truncate(string(respBody), maxErrBodyLen)
 		} else {
 			apiErr.Message = http.StatusText(resp.StatusCode)
