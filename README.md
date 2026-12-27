@@ -75,7 +75,7 @@ client := webclaw.NewClient(
 
 | Option | Description |
 |--------|-------------|
-| `WithBaseURL(url)` | Override the default API base URL (`https://api.webclaw.io`). The API key is sent as a Bearer token to this URL, so use `https://` for anything but a local server and never build it from untrusted input. Unlike the JS and Python SDKs, this package has no logger and does not warn about a plain `http://` URL |
+| `WithBaseURL(url)` | Override the default API base URL (`https://api.webclaw.io`). The API key is sent as a Bearer token to this URL, so use `https://` for anything but a local server and never build it from untrusted input. Requests to a plain `http://` URL on any other host fail |
 | `WithTimeout(d)` | Set the HTTP client timeout (default: 30s). Applied to a copy, so a client passed to `WithHTTPClient` is not modified; pass it after `WithHTTPClient` |
 | `WithHTTPClient(c)` | Replace the default `*http.Client` entirely |
 
@@ -101,29 +101,29 @@ fmt.Println(result.Markdown)
 fmt.Println(result.Cache.Status) // "hit", "miss", or "bypass"
 ```
 
-### Vertical extractors
+### Unified scrape formats (brand, summary, endpoints, diff, extract, multi-URL)
 
-Site-specific extractors return structured JSON (GitHub, Reddit, Amazon, YouTube, PyPI, HuggingFace, Trustpilot, etc.) instead of generic markdown. See the [catalog](https://webclaw.io/docs/api/vertical) for the full list.
+Combine multiple output formats in a single `POST /v1/scrape` call, or pass `URLs` for parallel multi-URL scraping:
 
 ```go
-// Discover available extractors
-catalog, err := client.ListExtractors(ctx)
+// Single fetch returning markdown, brand identity, LLM summary, and JS API endpoints
+enriched, err := client.Scrape(ctx, &webclaw.ScrapeRequest{
+    URL:          "https://example.com",
+    Formats:      []webclaw.Format{webclaw.FormatMarkdown, webclaw.FormatBrand, webclaw.FormatSummary, webclaw.FormatEndpoints},
+    MaxSentences: 2,
+})
 if err != nil { log.Fatal(err) }
-for _, e := range catalog.Extractors {
-    fmt.Println(e.Name, "-", e.Label)
-}
+fmt.Println(enriched.Summary, enriched.Endpoints.EndpointCount)
 
-// Run a specific extractor
-pr, err := client.ScrapeVertical(
-    ctx,
-    "github_pr",
-    "https://github.com/rust-lang/rust/pull/123456",
-)
+// Multi-URL batch mode via Scrape
+multi, err := client.Scrape(ctx, &webclaw.ScrapeRequest{
+    URLs:        []string{"https://example.com", "https://example.org"},
+    Formats:     []webclaw.Format{webclaw.FormatMarkdown},
+    Concurrency: 5,
+})
 if err != nil { log.Fatal(err) }
-fmt.Println(pr.Data) // map[string]any with title, state, author, etc.
+fmt.Println(len(multi.Results))
 ```
-
-The `Data` field is `map[string]any`; consult `ListExtractors` for the fields each extractor returns.
 
 ### Search
 
