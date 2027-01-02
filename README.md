@@ -349,6 +349,33 @@ result, err = client.WaitForResearch(ctx, job.ID, &webclaw.ResearchPollOptions{
 })
 ```
 
+To get the result on your own server instead of waiting, start the job with a webhook:
+
+```go
+job, err := client.Research(ctx, &webclaw.ResearchRequest{
+    Query:      "How do modern web crawlers handle JavaScript rendering?",
+    WebhookURL: "https://your-server.com/webhooks/research",
+})
+if err != nil {
+    log.Fatal(err)
+}
+saveSecret(job.ID, job.WebhookSecret) // returned once
+```
+
+Webclaw sends one POST when the job ends: `research.completed` with the report, or `research.failed` with the error. Check it before you trust it, with the raw request body:
+
+```go
+ok := webclaw.VerifyWebhookSignature(
+    secret,
+    r.Header.Get("X-Webclaw-Timestamp"),
+    r.Header.Get("X-Webclaw-Signature"),
+    body,
+    5*time.Minute,
+)
+```
+
+The `X-Webclaw-Job-Id` header names the job. In rare cases the same POST arrives twice, so use it to ignore a repeat.
+
 ### Crawl
 
 Start an async crawl job and poll until completion.

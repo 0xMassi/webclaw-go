@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 - 2027-01-02
+
+- `ResearchRequest` takes `WebhookURL` and an optional `WebhookSecret`. Webclaw sends one signed POST when the job ends. `ResearchStartResponse` returns the secret once, and `VerifyWebhookSignature` checks the POST.
+
 ## 1.0.0 - 2026-12-27
 
 The first stable release, made for Webclaw 1.0.
