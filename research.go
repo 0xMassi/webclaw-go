@@ -14,12 +14,21 @@ type ResearchRequest struct {
 	MaxSources    int    `json:"max_sources,omitempty"`
 	MaxIterations int    `json:"max_iterations,omitempty"`
 	Topic         string `json:"topic,omitempty"`
+	// WebhookURL gets one signed POST when the job ends. Ports 80, 443, 8080
+	// and 8443 are allowed.
+	WebhookURL string `json:"webhook_url,omitempty"`
+	// WebhookSecret signs the POST. Left empty, the API creates one and
+	// returns it once in ResearchStartResponse.
+	WebhookSecret string `json:"webhook_secret,omitempty"`
 }
 
 // ResearchStartResponse is returned when a research job is started.
 type ResearchStartResponse struct {
 	ID     string `json:"id"`
 	Status string `json:"status"`
+	// WebhookSecret is set only when the job has a webhook. The API returns it
+	// once; pass it to VerifyWebhookSignature.
+	WebhookSecret string `json:"webhook_secret,omitempty"`
 }
 
 // ResearchSource represents a source found during research.
@@ -66,6 +75,9 @@ type ResearchResponse struct {
 	FindingsCount      int               `json:"findings_count,omitempty"`
 	Iterations         int               `json:"iterations,omitempty"`
 	ElapsedMs          int64             `json:"elapsed_ms,omitempty"`
+	WebhookURL         string            `json:"webhook_url,omitempty"`
+	// WebhookStatus is pending, delivered or failed.
+	WebhookStatus string `json:"webhook_status,omitempty"`
 	// Deprecated: research always runs in deep mode; this flag is ignored by the API.
 	Deep bool `json:"deep,omitempty"`
 }

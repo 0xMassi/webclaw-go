@@ -1311,6 +1311,20 @@ func TestWaitForCompletion_DefaultsToFiveMinuteTimeout(t *testing.T) {
 	}
 }
 
+func TestResearchSendsWebhookAndReturnsSecret(t *testing.T) {
+	_, client := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if got := strings.TrimSpace(string(body)); got != `{"query":"q","webhook_url":"https://hooks.example.com/r"}` {
+			t.Errorf("body = %s", got)
+		}
+		fmt.Fprint(w, `{"id":"r9","status":"processing","webhook_secret":"whsec_x"}`)
+	})
+	job, err := client.Research(context.Background(), &ResearchRequest{Query: "q", WebhookURL: "https://hooks.example.com/r"})
+	if err != nil || job.ID != "r9" || job.WebhookSecret != "whsec_x" {
+		t.Fatalf("job = %+v, err = %v", job, err)
+	}
+}
+
 func TestWaitForResearch_DefaultsToTwentyMinuteTimeout(t *testing.T) {
 	rec := &deadlineRecorder{body: `{"id":"r","status":"completed"}`}
 	client := NewClient("test-key", WithHTTPClient(&http.Client{Transport: rec}))
